@@ -36,6 +36,17 @@ class Settings(BaseSettings):
     llm_max_tokens: int = Field(default=2048, alias="LLM_MAX_TOKENS")
     llm_timeout: int = Field(default=120, alias="LLM_TIMEOUT")
 
+    # ── OpenRouter / Gemini 2.5 Flash (Safety Guard Agent) ───────────────
+    openrouter_api_key: str = Field(default="", alias="OPENROUTER_API_KEY")
+    openrouter_base_url: str = Field(
+        default="https://openrouter.ai/api/v1",
+        alias="OPENROUTER_BASE_URL",
+    )
+    openrouter_model: str = Field(
+        default="google/gemini-2.5-flash",
+        alias="OPENROUTER_MODEL",
+    )
+
     # ── PostgreSQL ────────────────────────────────────────────────────────
     postgres_host: str = Field(default="localhost", alias="POSTGRES_HOST")
     postgres_port: int = Field(default=5432, alias="POSTGRES_PORT")

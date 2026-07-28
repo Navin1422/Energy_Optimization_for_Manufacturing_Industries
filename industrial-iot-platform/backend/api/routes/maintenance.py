@@ -70,6 +70,8 @@ async def run_full_analysis(request: FullPipelineRequest):
         session_id=result.session_id,
         plant_state=result.plant_state,
         assessments=result.health_assessments,
+        safety_decisions=result.safety_decisions,
+        hitl_requests=result.hitl_requests,
         total_processing_ms=elapsed,
         errors=result.errors,
     )

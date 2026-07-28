@@ -10,10 +10,12 @@ import { HealthTimeline } from '@/components/pages/HealthTimeline'
 import { FailurePredictions } from '@/components/pages/FailurePredictions'
 import { MaintenanceQueue } from '@/components/pages/MaintenanceQueue'
 import { HealthReport } from '@/components/pages/HealthReport'
+import { SafetyGuard } from '@/components/pages/SafetyGuard'
+import { HITLApprovalPopup } from '@/components/safety/HITLApprovalPopup'
 
 import { useRunFullPipeline } from '@/hooks/useApi'
 import { generateSamplePayload, fallbackPlantState } from '@/lib/mockData'
-import type { PlantState, MachineHealthAssessment } from '@/types'
+import type { PlantState, MachineHealthAssessment, SafetyDecision, HITLRequest } from '@/types'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -27,6 +29,8 @@ const queryClient = new QueryClient({
 function AppContent() {
   const [plantState, setPlantState] = useState<PlantState>(fallbackPlantState)
   const [assessments, setAssessments] = useState<Record<string, MachineHealthAssessment>>({})
+  const [safetyDecisions, setSafetyDecisions] = useState<Record<string, SafetyDecision>>({})
+  const [hitlRequests, setHitlRequests] = useState<HITLRequest[]>([])
 
   const runPipelineMutation = useRunFullPipeline()
 
@@ -39,6 +43,12 @@ function AppContent() {
       }
       if (response.assessments) {
         setAssessments(response.assessments)
+      }
+      if (response.safety_decisions) {
+        setSafetyDecisions(response.safety_decisions)
+      }
+      if (response.hitl_requests) {
+        setHitlRequests(response.hitl_requests)
       }
     } catch (err) {
       console.warn('API call failed or backend offline. Updating local simulated state.', err)
@@ -93,9 +103,15 @@ function AppContent() {
           <Route path="/predictions" element={<FailurePredictions machines={plantState.machines} assessments={assessments} />} />
           <Route path="/queue" element={<MaintenanceQueue machines={plantState.machines} assessments={assessments} />} />
           <Route path="/report" element={<HealthReport plantState={plantState} assessments={assessments} />} />
+          <Route path="/safety" element={<SafetyGuard />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
+      {/* Global HITL popup — appears over any page when Safety Guard escalates */}
+      <HITLApprovalPopup
+        onApprove={(id) => console.log('HITL approved:', id)}
+        onReject={(id) => console.log('HITL rejected:', id)}
+      />
     </BrowserRouter>
   )
 }

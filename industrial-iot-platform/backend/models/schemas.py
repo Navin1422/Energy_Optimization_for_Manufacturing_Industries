@@ -50,6 +50,12 @@ class AnomalyType(str, Enum):
     LOAD_IMBALANCE = "LOAD_IMBALANCE"
 
 
+class SafetyVerdict(str, Enum):
+    APPROVED = "APPROVED"            # Low-risk: auto-routed to action queue
+    VETOED = "VETOED"                # Unsafe: blocked by Safety Guard Agent
+    HITL_REQUIRED = "HITL_REQUIRED"  # High-risk: requires human approval
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Telemetry Models (SCADA Input)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -320,6 +326,11 @@ class AgentGraphState(BaseModel):
     health_assessments: dict[str, MachineHealthAssessment] = Field(default_factory=dict)
     pm_processing_ms: Optional[float] = None
 
+    # Node 3: Safety Guard Agent outputs
+    safety_decisions: dict[str, "SafetyDecision"] = Field(default_factory=dict)
+    hitl_requests: list["HITLRequest"] = Field(default_factory=list)
+    safety_processing_ms: Optional[float] = None
+
     # Pipeline metadata
     errors: list[str] = Field(default_factory=list)
     completed: bool = False
@@ -361,6 +372,8 @@ class FullPipelineResponse(BaseModel):
     session_id: UUID
     plant_state: PlantState
     assessments: dict[str, MachineHealthAssessment]
+    safety_decisions: dict[str, "SafetyDecision"] = Field(default_factory=dict)
+    hitl_requests: list["HITLRequest"] = Field(default_factory=list)
     total_processing_ms: float
     errors: list[str] = Field(default_factory=list)
 
@@ -400,3 +413,46 @@ class EnergyTariffReport(BaseModel):
     cost_per_machine: dict[str, float] = Field(default_factory=dict)
     cost_per_department: dict[str, float] = Field(default_factory=dict)
     interval_energy_kwh: float = 0.0
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Safety Guard Agent Models
+# ─────────────────────────────────────────────────────────────────────────────
+
+class SafetyDecision(BaseModel):
+    """Result of the Safety Guard Agent's evaluation of a PM recommendation."""
+    decision_id: str = Field(default_factory=lambda: str(uuid4()))
+    machine_id: str
+    machine_name: str
+    action: str                          # The recommended maintenance action
+    verdict: SafetyVerdict               # APPROVED / VETOED / HITL_REQUIRED
+    risk_score: float                    # 0-100 (Gemini-calculated)
+    rationale: str                       # Gemini's explanation
+    estimated_savings_usd: float = 0.0  # Dollar value if action is executed
+    estimated_downtime_hours: float = 0.0
+    veto_reason: Optional[str] = None   # Populated if VETOED
+    evaluated_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class HITLRequest(BaseModel):
+    """A Human-in-the-Loop approval request for a high-risk action."""
+    request_id: str = Field(default_factory=lambda: str(uuid4()))
+    machine_id: str
+    machine_name: str
+    action: str
+    risk_score: float
+    risk_level: RiskLevel
+    rationale: str
+    estimated_savings_usd: float
+    estimated_downtime_hours: float
+    deadline_seconds: int = 60           # Auto-reject after this timeout
+    status: str = "PENDING"             # PENDING / APPROVED / REJECTED / TIMED_OUT
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    resolved_at: Optional[datetime] = None
+    resolved_by: Optional[str] = None
+
+
+class HITLApprovalRequest(BaseModel):
+    """API body for human approving/rejecting a HITL request."""
+    approved_by: str = "control_room_operator"
+    notes: Optional[str] = None

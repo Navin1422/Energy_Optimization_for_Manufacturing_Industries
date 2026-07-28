@@ -2,10 +2,12 @@
 LangGraph Multi-Agent Pipeline.
 
 Graph topology:
-  START → scada_agent_node → predictive_maintenance_agent_node → END
+  START → scada_agent_node → energy_tariff_agent → predictive_maintenance_agent_node → safety_guard_agent → END
 
 The SCADA Agent preprocesses telemetry and publishes PlantState.
-The PM Agent consumes PlantState and generates health assessments.
+The PM Agent generates health assessments and maintenance recommendations.
+The Safety Guard Agent (Gemini 2.5 Flash / OpenRouter) evaluates each recommendation
+and classifies it as APPROVED / VETOED / HITL_REQUIRED.
 
 Both nodes share the AgentGraphState object.
 """
@@ -17,6 +19,7 @@ from langsmith import traceable
 from backend.agents.predictive_maintenance_agent.agent import predictive_maintenance_agent_node
 from backend.agents.scada_agent.agent import scada_agent_node
 from backend.agents.energy_tariff_agent.agent import energy_tariff_agent_node
+from backend.agents.safety_guard_agent.agent import safety_guard_agent
 from backend.core.logging_config import logger
 from backend.models.schemas import AgentGraphState
 
@@ -31,14 +34,18 @@ def build_graph() -> StateGraph:
     graph.add_node("scada_agent", scada_agent_node)
     graph.add_node("energy_tariff_agent", energy_tariff_agent_node)
     graph.add_node("predictive_maintenance_agent", predictive_maintenance_agent_node)
+    graph.add_node("safety_guard_agent", safety_guard_agent)
 
     # ── Define edges ───────────────────────────────────────────────────────
     graph.add_edge(START, "scada_agent")
     graph.add_edge("scada_agent", "energy_tariff_agent")
     graph.add_edge("energy_tariff_agent", "predictive_maintenance_agent")
-    graph.add_edge("predictive_maintenance_agent", END)
+    graph.add_edge("predictive_maintenance_agent", "safety_guard_agent")
+    graph.add_edge("safety_guard_agent", END)
 
-    logger.info("LangGraph pipeline compiled: START → SCADA → PM → END")
+    logger.info(
+        "LangGraph pipeline compiled: START → SCADA → EnergyTariff → PM → SafetyGuard → END"
+    )
     return graph.compile()
 
 

@@ -11,6 +11,7 @@ import {
   Server,
   RefreshCw,
   Sliders,
+  Shield,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -30,6 +31,7 @@ export function Sidebar({ onTriggerDemo, isProcessing }: SidebarProps) {
     { name: 'Failure Predictions', href: '/predictions', icon: AlertTriangle },
     { name: 'Maintenance Queue', href: '/queue', icon: ClipboardList },
     { name: 'Health Report', href: '/report', icon: FileText },
+    { name: 'Safety Guard', href: '/safety', icon: Shield, highlight: true },
   ]
 
   return (
@@ -54,14 +56,39 @@ export function Sidebar({ onTriggerDemo, isProcessing }: SidebarProps) {
           {links.map((link) => {
             const Icon = link.icon
             const active = location.pathname === link.href
+            const isHighlight = 'highlight' in link && link.highlight
             return (
               <Link
                 key={link.href}
                 to={link.href}
                 className={cn('sidebar-link', active && 'active')}
+                style={isHighlight ? {
+                  background: active
+                    ? 'rgba(99,102,241,0.2)'
+                    : 'rgba(99,102,241,0.06)',
+                  border: '1px solid rgba(99,102,241,0.25)',
+                  marginTop: '8px',
+                } : undefined}
               >
-                <Icon className={cn('w-4 h-4', active ? 'text-primary' : 'text-muted-foreground')} />
-                <span className="font-medium text-xs">{link.name}</span>
+                <Icon className={cn(
+                  'w-4 h-4',
+                  active ? (isHighlight ? 'text-indigo-400' : 'text-primary') : 'text-muted-foreground'
+                )} />
+                <span className="font-medium text-xs" style={isHighlight ? { color: active ? '#818cf8' : '#6366f1' } : undefined}>
+                  {link.name}
+                </span>
+                {isHighlight && (
+                  <span style={{
+                    marginLeft: 'auto',
+                    background: 'rgba(99,102,241,0.2)',
+                    color: '#818cf8',
+                    fontSize: '8px',
+                    padding: '1px 5px',
+                    borderRadius: '4px',
+                    fontWeight: '700',
+                    letterSpacing: '0.5px',
+                  }}>AI</span>
+                )}
               </Link>
             )
           })}
@@ -76,6 +103,11 @@ export function Sidebar({ onTriggerDemo, isProcessing }: SidebarProps) {
             <span>OFFLINE MLX ACTIVE</span>
           </div>
           <p className="text-[11px] text-muted-foreground">Qwen3.5-4B-8bit @ localhost:8080</p>
+          <div className="flex items-center gap-2 mt-2" style={{ color: '#818cf8' }}>
+            <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#6366f1', boxShadow: '0 0 6px #6366f1', display: 'inline-block' }} />
+            <span className="font-semibold">GEMINI 2.5 FLASH</span>
+          </div>
+          <p className="text-[11px] text-muted-foreground">Safety Guard · OpenRouter</p>
         </div>
 
         <button

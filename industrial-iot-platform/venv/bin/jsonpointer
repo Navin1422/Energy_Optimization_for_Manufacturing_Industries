@@ -1,4 +1,4 @@
-#!/Users/navins/Documents/Agentverse/industrial-iot-platform/venv/bin/python3.12
+#!/Users/navins/Documents/Agentverse/agentverse/industrial-iot-platform/venv/bin/python3.12
 
 
 import argparse

@@ -13,6 +13,8 @@ export type AnomalyType =
   | 'DEMAND_SPIKE'
   | 'LOAD_IMBALANCE'
 
+export type SafetyVerdict = 'APPROVED' | 'VETOED' | 'HITL_REQUIRED'
+
 // ─── Telemetry ────────────────────────────────────────────────────────────────
 
 export interface MachineTelemetry {
@@ -175,6 +177,8 @@ export interface FullPipelineResponse {
   session_id: string
   plant_state: PlantState
   assessments: Record<string, MachineHealthAssessment>
+  safety_decisions: Record<string, SafetyDecision>
+  hitl_requests: HITLRequest[]
   total_processing_ms: number
   errors: string[]
 }
@@ -205,4 +209,46 @@ export interface SystemHealthResponse {
   status: string
   version: string
   services: Record<string, string>
+}
+
+// ─── Safety Guard Agent Types ────────────────────────────────────────────────────────
+
+export interface SafetyDecision {
+  decision_id: string
+  machine_id: string
+  machine_name: string
+  action: string
+  verdict: SafetyVerdict
+  risk_score: number
+  rationale: string
+  estimated_savings_usd: number
+  estimated_downtime_hours: number
+  veto_reason: string | null
+  evaluated_at: string
+}
+
+export interface HITLRequest {
+  request_id: string
+  machine_id: string
+  machine_name: string
+  action: string
+  risk_score: number
+  risk_level: RiskLevel
+  rationale: string
+  estimated_savings_usd: number
+  estimated_downtime_hours: number
+  deadline_seconds: number
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'TIMED_OUT'
+  created_at: string
+  resolved_at: string | null
+  resolved_by: string | null
+}
+
+export interface SafetyStatsResponse {
+  total_hitl_requests: number
+  pending: number
+  approved: number
+  rejected: number
+  timed_out: number
+  active_ws_connections: number
 }

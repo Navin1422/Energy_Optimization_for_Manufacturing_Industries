@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from backend.api.routes import energy_tariff, maintenance, telemetry
+from backend.api.routes import energy_tariff, maintenance, telemetry, safety
 from backend.core.config import settings
 from backend.core.logging_config import logger
 from backend.db.database import create_tables
@@ -78,10 +78,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# ── Routers ───────────────────────────────────────────────────────────────────
+# ── Routers ────────────────────────────────────────────────────────────────────────────
 app.include_router(telemetry.router)
 app.include_router(maintenance.router)
 app.include_router(energy_tariff.router)
+app.include_router(safety.router)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -97,6 +98,7 @@ async def health_check():
         "redis": "healthy" if redis_ok else "degraded",
         "neo4j": "healthy" if neo4j_ok else "degraded",
         "mlx_llm": f"configured at {settings.mlx_base_url}",
+        "openrouter": "configured" if settings.openrouter_api_key else "not configured",
         "api": "healthy",
     }
 
@@ -112,6 +114,11 @@ async def root():
     return {
         "name": settings.app_name,
         "version": settings.app_version,
-        "agents": ["SCADA & Telemetry Interpretation Agent", "Predictive Maintenance Agent"],
+        "agents": [
+            "Node 1: SCADA & Telemetry Interpretation Agent (Qwen3 4B / MLX)",
+            "Node 2: Predictive Maintenance Agent (Qwen3 4B / MLX)",
+            "Node 3: Machine Safety Guard Agent (Gemini 2.5 Flash / OpenRouter)",
+        ],
         "docs": "/docs",
+        "safety_ws": "ws://localhost:8000/safety/ws",
     }
