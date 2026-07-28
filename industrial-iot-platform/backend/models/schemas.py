@@ -309,6 +309,9 @@ class AgentGraphState(BaseModel):
     scada_processing_ms: Optional[float] = None
     scada_llm_summary: Optional[str] = None
 
+    energy_tariff_report: Optional["EnergyTariffReport"] = None
+    energy_tariff_processing_ms: Optional[float] = None
+
     # Predictive Maintenance Agent inputs
     historical_contexts: dict[str, HistoricalContext] = Field(default_factory=dict)
     previous_alerts: list[str] = Field(default_factory=list)
@@ -366,3 +369,34 @@ class HealthResponse(BaseModel):
     status: str
     version: str
     services: dict[str, str]
+
+
+class EnergyTariffReport(BaseModel):
+    """Deterministic tariff and electrical-risk report for a plant."""
+    plant_id: str
+    timestamp: datetime
+    current_bill: float = 0.0
+    today_cost: float = 0.0
+    weekly_cost: float = 0.0
+    monthly_cost: float = 0.0
+    projected_monthly_bill: float = 0.0
+    tariff_slab: str = "default"
+    current_tariff: float = 0.0
+    current_power_kw: float = 0.0
+    today_energy_kwh: float = 0.0
+    peak_detected: bool = False
+    peak_value_kw: float = 0.0
+    severity: RiskLevel = RiskLevel.LOW
+    predicted_overload: bool = False
+    risk_level: RiskLevel = RiskLevel.LOW
+    predicted_demand_kw: float = 0.0
+    remaining_cost: float = 0.0
+    power_factor_penalty: float = 0.0
+    recommendations: list[str] = Field(default_factory=list)
+    alerts: list[str] = Field(default_factory=list)
+    executive_summary: str = ""
+    processing_time_ms: float = 0.0
+    peak_events: list[dict[str, Any]] = Field(default_factory=list)
+    cost_per_machine: dict[str, float] = Field(default_factory=dict)
+    cost_per_department: dict[str, float] = Field(default_factory=dict)
+    interval_energy_kwh: float = 0.0
