@@ -55,7 +55,7 @@ mlx_lm.server --model mlx-community/Qwen3-4B-4bit --port 8080
 ### Step 2: Run Python Backend
 Open a terminal tab:
 ```bash
-cd /Users/navins/Documents/Agentverse/industrial-iot-platform
+cd /Users/navins/Documents/Agentverse/agentverse/industrial-iot-platform
 
 # Activate environment and install dependencies
 python3 -m venv venv
@@ -71,7 +71,7 @@ PYTHONPATH=. uvicorn backend.api.main:app --reload --port 8000
 ### Step 3: Run React Frontend
 Open another terminal tab:
 ```bash
-cd /Users/navins/Documents/Agentverse/industrial-iot-platform/frontend
+cd /Users/navins/Documents/Agentverse/agentverse/industrial-iot-platform/frontend
 npm run dev
 ```
 Open **[http://localhost:5173](http://localhost:5173)** in your browser!
