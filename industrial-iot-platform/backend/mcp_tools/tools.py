@@ -1,0 +1,263 @@
+"""
+MCP-compatible tool definitions.
+Shared between SCADA and Predictive Maintenance agents.
+
+Each tool is an async function with a docstring that serves as the MCP description.
+Tools interact with Redis, PostgreSQL, and Neo4j.
+"""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from typing import Any, Optional
+from uuid import uuid4
+
+from backend.db.database import AsyncSessionLocal, HealthAssessmentRecord, MaintenanceEventRecord, TelemetryRecord
+from backend.db.neo4j_client import (
+    create_alarm,
+    create_maintenance_event,
+    get_machine_history_graph,
+    link_failure_mode,
+    lookup_failure_patterns,
+    upsert_machine,
+)
+from backend.db.redis_client import redis_get, redis_get_list, redis_set, long_term_key, short_term_key
+from backend.memory.memory_manager import long_term_memory, short_term_memory, summary_memory
+from backend.core.logging_config import logger
+from sqlalchemy import select, desc
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# SCADA Tools
+# ─────────────────────────────────────────────────────────────────────────────
+
+async def read_scada_stream(plant_id: str, limit: int = 10) -> list[dict[str, Any]]:
+    """
+    [MCP Tool] Read the most recent SCADA telemetry stream for a plant.
+    Returns up to `limit` recent telemetry snapshots from short-term memory.
+    """
+    return await short_term_memory.get_recent_telemetry(plant_id, limit=limit)
+
+
+async def get_latest_sensor_data(plant_id: str) -> Optional[dict[str, Any]]:
+    """
+    [MCP Tool] Get the latest processed plant state from short-term memory.
+    This is the most recently published structured plant state.
+    """
+    return await short_term_memory.get_plant_state(plant_id)
+
+
+async def get_weather(plant_id: str) -> Optional[dict[str, Any]]:
+    """
+    [MCP Tool] Get latest weather data associated with a plant (cached).
+    Returns temperature, humidity, wind speed if available.
+    """
+    state = await short_term_memory.get_plant_state(plant_id)
+    if state and "weather" in state:
+        return state["weather"]
+    return None
+
+
+async def get_tariff(plant_id: str) -> Optional[dict[str, Any]]:
+    """
+    [MCP Tool] Get current electricity tariff period and price for a plant.
+    """
+    state = await short_term_memory.get_plant_state(plant_id)
+    if state:
+        return {
+            "tariff_price": state.get("tariff_price"),
+            "timestamp": state.get("timestamp"),
+        }
+    return None
+
+
+async def publish_processed_state(plant_id: str, state: dict[str, Any]) -> bool:
+    """
+    [MCP Tool] Publish the processed plant state to short-term memory.
+    Downstream agents consume this state. Returns True on success.
+    """
+    await short_term_memory.store_plant_state(plant_id, state)
+    logger.info("Published processed state for plant %s", plant_id)
+    return True
+
+
+async def save_summary(plant_id: str, summary: str) -> bool:
+    """
+    [MCP Tool] Save a plant-level daily operational summary.
+    Called by SCADA agent after LLM generates a plant summary.
+    """
+    await summary_memory.store_plant_daily_summary(plant_id, summary)
+    return True
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Predictive Maintenance Tools
+# ─────────────────────────────────────────────────────────────────────────────
+
+async def read_machine_history(machine_id: str) -> dict[str, Any]:
+    """
+    [MCP Tool] Retrieve the full maintenance and failure history for a machine.
+    Queries PostgreSQL and caches result in Redis long-term memory.
+    """
+    # Try cache first
+    cached = await long_term_memory.get_machine_history(machine_id)
+    if cached:
+        logger.debug("Cache hit for machine history: %s", machine_id)
+        return cached
+
+    # Fallback to PostgreSQL
+    async with AsyncSessionLocal() as db:
+        result = await db.execute(
+            select(MaintenanceEventRecord)
+            .where(MaintenanceEventRecord.machine_id == machine_id)
+            .order_by(desc(MaintenanceEventRecord.performed_at))
+            .limit(50)
+        )
+        records = result.scalars().all()
+
+    history = {
+        "machine_id": machine_id,
+        "maintenance_records": [
+            {
+                "record_id": r.record_id,
+                "maintenance_type": r.maintenance_type,
+                "performed_at": r.performed_at.isoformat(),
+                "performed_by": r.performed_by,
+                "description": r.description,
+                "downtime_hours": r.downtime_hours,
+                "cost_usd": r.cost_usd,
+            }
+            for r in records
+        ],
+        "total_records": len(records),
+        "retrieved_at": datetime.utcnow().isoformat(),
+    }
+
+    # Cache it
+    await long_term_memory.store_machine_history(machine_id, history)
+    return history
+
+
+async def get_sensor_snapshot(machine_id: str) -> Optional[dict[str, Any]]:
+    """
+    [MCP Tool] Get the latest sensor snapshot for a specific machine from short-term memory.
+    """
+    # Search across all plant states for this machine
+    key_pattern = "plant_state:*"
+    from backend.db.redis_client import redis_keys, redis_get as _get
+    keys = await redis_keys(key_pattern)
+    for key in keys:
+        state = await _get(key)
+        if state and "machines" in state:
+            for m in state["machines"]:
+                if m.get("machine_id") == machine_id:
+                    return m
+    return None
+
+
+async def get_previous_failures(machine_id: str, limit: int = 10) -> list[dict[str, Any]]:
+    """
+    [MCP Tool] Get the most recent failure events for a machine.
+    Returns structured failure event records.
+    """
+    events = await long_term_memory.get_failure_events(machine_id)
+    return events[-limit:]
+
+
+async def lookup_failure_patterns_tool(machine_id: str) -> list[dict[str, Any]]:
+    """
+    [MCP Tool] Query the Neo4j knowledge graph for failure patterns similar to this machine.
+    Returns related failure modes and similar machines.
+    """
+    return await lookup_failure_patterns(machine_id)
+
+
+async def store_health_assessment(assessment: dict[str, Any]) -> bool:
+    """
+    [MCP Tool] Persist a completed health assessment to PostgreSQL and update long-term memory.
+    """
+    machine_id = assessment.get("machine_id", "unknown")
+    async with AsyncSessionLocal() as db:
+        record = HealthAssessmentRecord(
+            assessment_id=assessment.get("assessment_id", str(uuid4())),
+            session_id=assessment.get("session_id", str(uuid4())),
+            machine_id=machine_id,
+            assessed_at=datetime.fromisoformat(
+                assessment.get("assessed_at", datetime.utcnow().isoformat())
+            ),
+            health_score=assessment.get("health_score", {}).get("overall", 0.0),
+            risk_level=assessment.get("risk_level", "UNKNOWN"),
+            rul_days=assessment.get("rul", {}).get("estimated_days"),
+            maintenance_priority=assessment.get("recommendations", [{}])[0].get("priority") if assessment.get("recommendations") else None,
+            reasoning=assessment.get("reasoning", ""),
+            full_data=assessment,
+        )
+        db.add(record)
+        await db.commit()
+
+    # Update health trend in long-term memory
+    await long_term_memory.store_health_trend(
+        machine_id,
+        {
+            "timestamp": assessment.get("assessed_at", datetime.utcnow().isoformat()),
+            "health_score": assessment.get("health_score", {}).get("overall", 0.0),
+            "risk_level": assessment.get("risk_level"),
+        },
+    )
+    logger.info("Stored health assessment for machine %s", machine_id)
+    return True
+
+
+async def create_work_order(
+    machine_id: str,
+    priority: str,
+    description: str,
+    estimated_hours: float,
+    parts_needed: Optional[list[str]] = None,
+) -> dict[str, Any]:
+    """
+    [MCP Tool] Create a maintenance work order for a machine.
+    Returns the work order ID and details. Does NOT execute the maintenance.
+    This is an observation/recommendation only — no machine control is performed.
+    """
+    work_order_id = f"WO-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}-{machine_id[:8].upper()}"
+    work_order = {
+        "work_order_id": work_order_id,
+        "machine_id": machine_id,
+        "priority": priority,
+        "description": description,
+        "estimated_hours": estimated_hours,
+        "parts_needed": parts_needed or [],
+        "status": "CREATED",
+        "created_at": datetime.utcnow().isoformat(),
+    }
+
+    # Store in Redis with session TTL
+    key = f"work_order:{work_order_id}"
+    from backend.db.redis_client import redis_set
+    await redis_set(key, work_order, ttl=60 * 60 * 24 * 7)  # 7 days
+
+    logger.info("Created work order %s for machine %s", work_order_id, machine_id)
+    return work_order
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# MCP Tool Registry
+# ─────────────────────────────────────────────────────────────────────────────
+
+MCP_TOOLS = {
+    # SCADA
+    "read_scada_stream": read_scada_stream,
+    "get_latest_sensor_data": get_latest_sensor_data,
+    "get_weather": get_weather,
+    "get_tariff": get_tariff,
+    "publish_processed_state": publish_processed_state,
+    "save_summary": save_summary,
+    # Predictive Maintenance
+    "read_machine_history": read_machine_history,
+    "get_sensor_snapshot": get_sensor_snapshot,
+    "get_previous_failures": get_previous_failures,
+    "lookup_failure_patterns": lookup_failure_patterns_tool,
+    "store_health_assessment": store_health_assessment,
+    "create_work_order": create_work_order,
+}

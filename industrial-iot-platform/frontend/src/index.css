@@ -1,0 +1,119 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 222 47% 7%;
+    --foreground: 210 40% 96%;
+    --card: 222 47% 10%;
+    --card-foreground: 210 40% 96%;
+    --popover: 222 47% 10%;
+    --popover-foreground: 210 40% 96%;
+    --primary: 199 89% 48%;
+    --primary-foreground: 222 47% 7%;
+    --secondary: 217 33% 17%;
+    --secondary-foreground: 210 40% 96%;
+    --muted: 217 33% 17%;
+    --muted-foreground: 215 20% 55%;
+    --accent: 199 89% 48%;
+    --accent-foreground: 222 47% 7%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 96%;
+    --border: 217 33% 17%;
+    --input: 217 33% 17%;
+    --ring: 199 89% 48%;
+    --radius: 0.75rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  code, pre, .mono {
+    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  }
+}
+
+/* ── Custom Scrollbar ──────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: hsl(222 47% 7%); }
+::-webkit-scrollbar-thumb { background: hsl(217 33% 25%); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: hsl(199 89% 48%); }
+
+/* ── Glass Card ─────────────────────────────────────────────────────────── */
+.glass-card {
+  @apply bg-card/80 backdrop-blur-sm border border-border/50 rounded-xl;
+  background: linear-gradient(135deg, hsl(222 47% 12% / 0.9), hsl(222 47% 8% / 0.95));
+}
+
+/* ── Metric Card ────────────────────────────────────────────────────────── */
+.metric-card {
+  @apply glass-card p-5 transition-all duration-300;
+}
+.metric-card:hover {
+  @apply border-primary/30;
+  box-shadow: 0 0 20px hsl(199 89% 48% / 0.1);
+  transform: translateY(-1px);
+}
+
+/* ── Risk Badge ──────────────────────────────────────────────────────────── */
+.risk-low    { @apply bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 rounded-full px-2 py-0.5 text-xs font-semibold; }
+.risk-medium { @apply bg-amber-500/15   text-amber-400   border border-amber-500/30   rounded-full px-2 py-0.5 text-xs font-semibold; }
+.risk-high   { @apply bg-orange-500/15  text-orange-400  border border-orange-500/30  rounded-full px-2 py-0.5 text-xs font-semibold; }
+.risk-critical { @apply bg-red-500/15   text-red-400     border border-red-500/30     rounded-full px-2 py-0.5 text-xs font-semibold animate-pulse; }
+
+/* ── Status Dot ──────────────────────────────────────────────────────────── */
+.status-dot {
+  @apply w-2 h-2 rounded-full inline-block;
+}
+.status-running  { @apply bg-emerald-400 animate-pulse; }
+.status-idle     { @apply bg-slate-400; }
+.status-fault    { @apply bg-red-500 animate-pulse; }
+.status-maintenance { @apply bg-amber-400; }
+.status-offline  { @apply bg-slate-600; }
+
+/* ── Health Bar ──────────────────────────────────────────────────────────── */
+.health-bar-bg {
+  @apply h-2 rounded-full bg-secondary/50;
+}
+.health-bar-fill {
+  @apply h-2 rounded-full transition-all duration-700;
+}
+
+/* ── Grid Pattern Background ─────────────────────────────────────────────── */
+.grid-pattern {
+  background-image: 
+    linear-gradient(hsl(199 89% 48% / 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(199 89% 48% / 0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* ── Sidebar ──────────────────────────────────────────────────────────────── */
+.sidebar-link {
+  @apply flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted-foreground transition-all duration-200 hover:text-foreground hover:bg-secondary/50;
+}
+.sidebar-link.active {
+  @apply bg-primary/10 text-primary border border-primary/20;
+}
+
+/* ── Alert Pulse ──────────────────────────────────────────────────────────── */
+@keyframes alert-glow {
+  0%, 100% { box-shadow: 0 0 0 0 hsl(0 72% 51% / 0.4); }
+  50% { box-shadow: 0 0 0 8px hsl(0 72% 51% / 0); }
+}
+.alert-glow { animation: alert-glow 2s ease-in-out infinite; }
+
+/* ── Score Ring ──────────────────────────────────────────────────────────── */
+.score-ring-svg { transform: rotate(-90deg); }
+.score-ring-track { fill: none; stroke: hsl(217 33% 17%); }
+.score-ring-fill { fill: none; stroke-linecap: round; transition: stroke-dashoffset 1s ease-in-out; }
