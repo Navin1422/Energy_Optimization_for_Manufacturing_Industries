@@ -7,12 +7,20 @@ from backend.agents.scada_agent.agent import scada_agent_node
 from backend.db.database import EnergyTariffRecord, get_db
 from backend.db.redis_client import redis_get, redis_get_list
 from backend.models.schemas import AgentGraphState, EnergyTariffReport, TelemetryProcessRequest
+from backend.agents.energy_tariff_agent.models import TariffConfig
+from backend.mcp_tools.tools import retrieve_tariff_config, save_tariff_config
 router = APIRouter(prefix="/energy-tariff", tags=["Energy Tariff Intelligence"])
 @router.post("/analyze", response_model=EnergyTariffReport)
 async def analyze(request: TelemetryProcessRequest, db: AsyncSession = Depends(get_db)):
     state = await scada_agent_node(AgentGraphState(plant_id=request.payload.plant_id, raw_telemetry=request.payload)); state = await energy_tariff_agent_node(state)
     if not state.energy_tariff_report: raise HTTPException(500, "Energy tariff analysis failed")
-    report = state.energy_tariff_report; db.add(EnergyTariffRecord(timestamp=report.timestamp, plant_id=report.plant_id, current_bill=report.current_bill, energy_kwh=report.today_energy_kwh, power_kw=report.current_power_kw, demand_kw=report.predicted_demand_kw, predicted_bill=report.projected_monthly_bill, peak_events=report.peak_events, risk_level=report.risk_level.value, recommendations=report.recommendations, full_data=report.model_dump(mode="json"))); return report
+    return state.energy_tariff_report
+@router.get("/config", response_model=TariffConfig)
+async def get_config(plant_id: str):
+    return await retrieve_tariff_config(plant_id)
+@router.put("/config", response_model=TariffConfig)
+async def update_config(plant_id: str, config: TariffConfig):
+    return await save_tariff_config(plant_id, config.model_dump())
 @router.get("/live")
 async def live(plant_id: str):
     report = await redis_get(f"energy:live:{plant_id}")

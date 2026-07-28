@@ -104,6 +104,14 @@ class EnergyTariffRecord(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 
+class TariffConfigRecord(Base):
+    __tablename__ = "tariff_configs"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    plant_id = Column(String(100), unique=True, index=True, nullable=False)
+    config = Column(JSON, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Engine & Session Management with Fallback
 # ─────────────────────────────────────────────────────────────────────────────

@@ -42,6 +42,28 @@ def forecast_energy_usage(power_kw: float, hours_remaining: float) -> float: ret
 def forecast_load(values: list[float]) -> float: return round(sum(values[-5:]) / max(1, len(values[-5:])), 4)
 def predict_overload(predicted_demand_kw: float, contract_demand_kw: float) -> bool: return predicted_demand_kw > contract_demand_kw > 0
 
+def estimate_interval_energy(current_kw: float, previous_kw: float | None, previous_timestamp: datetime | None, timestamp: datetime) -> float:
+    """Integrate kW over a validated telemetry interval; returns zero for stale data."""
+    if previous_timestamp is None or timestamp <= previous_timestamp: return 0.0
+    hours = (timestamp - previous_timestamp).total_seconds() / 3600
+    if hours > 1.0: return 0.0
+    return round(max(0.0, (current_kw + (previous_kw if previous_kw is not None else current_kw)) / 2 * hours), 6)
+
+def detect_electrical_events(current: dict[str, float], baseline: dict[str, float], timestamp: datetime, nominal_voltage: float = 230.0, nominal_frequency: float = 50.0) -> list[dict[str, Any]]:
+    """Detect power/current spikes, voltage excursions, PF degradation and frequency instability."""
+    events = detect_peak_events(current, baseline, timestamp)
+    for metric, expected, lower, upper, cause in (
+        ("voltage_v", nominal_voltage, .9, 1.1, "supply variation or load imbalance"),
+        ("frequency_hz", nominal_frequency, .99, 1.01, "grid frequency instability"),
+    ):
+        value = current.get(metric)
+        if value is not None and (value < expected * lower or value > expected * upper):
+            events.append({"event_type": f"{metric}_anomaly", "start_time": timestamp.isoformat(), "end_time": timestamp.isoformat(), "duration_seconds": 0.0, "peak_value": round(value, 3), "severity": "CRITICAL" if abs(value - expected) / expected > .15 else "HIGH", "impact": f"outside permitted {lower*100:.0f}-{upper*100:.0f}% range", "likely_cause": cause})
+    pf = current.get("power_factor")
+    if pf is not None and pf < .9:
+        events.append({"event_type": "power_factor_degradation", "start_time": timestamp.isoformat(), "end_time": timestamp.isoformat(), "duration_seconds": 0.0, "peak_value": round(pf, 3), "severity": "HIGH" if pf < .8 else "MEDIUM", "impact": "tariff penalty and higher current draw", "likely_cause": "reactive load or capacitor-bank issue"})
+    return events
+
 def _event(kind: str, value: float, baseline: float, timestamp: datetime) -> dict[str, Any] | None:
     if baseline <= 0 or value < baseline * 1.5: return None
     ratio = value / baseline; severity = "CRITICAL" if ratio >= 2 else "HIGH"

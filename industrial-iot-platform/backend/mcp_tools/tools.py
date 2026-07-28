@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 from uuid import uuid4
 
-from backend.db.database import AsyncSessionLocal, HealthAssessmentRecord, MaintenanceEventRecord, TelemetryRecord
+from backend.db.database import AsyncSessionLocal, EnergyTariffRecord, HealthAssessmentRecord, MaintenanceEventRecord, TariffConfigRecord, TelemetryRecord
 from backend.db.neo4j_client import (
     create_alarm,
     create_maintenance_event,
@@ -94,7 +94,42 @@ async def save_summary(plant_id: str, summary: str) -> bool:
 
 async def retrieve_tariff_config(plant_id: str) -> dict[str, Any]:
     """[MCP Tool] Retrieve editable tariff configuration cached for a plant."""
-    return merged_tariff_config(await redis_get(f"energy:tariff_config:{plant_id}"))
+    cached = await redis_get(f"energy:tariff_config:{plant_id}")
+    if cached:
+        return merged_tariff_config(cached)
+    try:
+        async with AsyncSessionLocal() as db:
+            record = await db.scalar(select(TariffConfigRecord).where(TariffConfigRecord.plant_id == plant_id))
+        config = record.config if record else {}
+        await redis_set(f"energy:tariff_config:{plant_id}", config, ttl=60 * 60 * 24)
+        return merged_tariff_config(config)
+    except Exception as exc:
+        logger.warning("Tariff configuration read failed for %s: %s", plant_id, exc)
+        return merged_tariff_config(None)
+
+
+async def save_tariff_config(plant_id: str, config: dict[str, Any]) -> dict[str, Any]:
+    """[MCP Tool] Persist editable tariff configuration and refresh the cache."""
+    normalized = merged_tariff_config(config)
+    async with AsyncSessionLocal() as db:
+        record = await db.scalar(select(TariffConfigRecord).where(TariffConfigRecord.plant_id == plant_id))
+        if record: record.config = normalized
+        else: db.add(TariffConfigRecord(plant_id=plant_id, config=normalized))
+        await db.commit()
+    await redis_set(f"energy:tariff_config:{plant_id}", normalized, ttl=60 * 60 * 24)
+    return normalized
+
+
+async def store_energy_tariff_report(report: dict[str, Any]) -> bool:
+    """[MCP Tool] Persist a tariff report; failures are isolated from the graph."""
+    try:
+        async with AsyncSessionLocal() as db:
+            db.add(EnergyTariffRecord(timestamp=datetime.fromisoformat(report["timestamp"]), plant_id=report["plant_id"], current_bill=report["current_bill"], energy_kwh=report["today_energy_kwh"], power_kw=report["current_power_kw"], demand_kw=report["predicted_demand_kw"], predicted_bill=report["projected_monthly_bill"], peak_events=report.get("peak_events", []), risk_level=report["risk_level"], recommendations=report.get("recommendations", []), full_data=report))
+            await db.commit()
+        return True
+    except Exception as exc:
+        logger.warning("Energy tariff report persistence failed: %s", exc)
+        return False
 
 
 async def calculate_tariff(energy_kwh: float, peak_kw: float, tariff_config: dict[str, Any]) -> dict[str, Any]:
@@ -286,6 +321,8 @@ MCP_TOOLS = {
     "detect_peak": detect_peak,
     "forecast_load": forecast_load_tool,
     "retrieve_tariff_config": retrieve_tariff_config,
+    "save_tariff_config": save_tariff_config,
+    "store_energy_tariff_report": store_energy_tariff_report,
     # Predictive Maintenance
     "read_machine_history": read_machine_history,
     "get_sensor_snapshot": get_sensor_snapshot,

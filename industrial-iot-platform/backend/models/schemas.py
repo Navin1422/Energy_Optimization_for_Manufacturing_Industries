@@ -398,3 +398,5 @@ class EnergyTariffReport(BaseModel):
     processing_time_ms: float = 0.0
     peak_events: list[dict[str, Any]] = Field(default_factory=list)
     cost_per_machine: dict[str, float] = Field(default_factory=dict)
+    cost_per_department: dict[str, float] = Field(default_factory=dict)
+    interval_energy_kwh: float = 0.0
