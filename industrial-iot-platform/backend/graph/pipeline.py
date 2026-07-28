@@ -16,6 +16,7 @@ from langsmith import traceable
 
 from backend.agents.predictive_maintenance_agent.agent import predictive_maintenance_agent_node
 from backend.agents.scada_agent.agent import scada_agent_node
+from backend.agents.energy_tariff_agent.agent import energy_tariff_agent_node
 from backend.core.logging_config import logger
 from backend.models.schemas import AgentGraphState
 
@@ -28,11 +29,13 @@ def build_graph() -> StateGraph:
 
     # ── Add nodes ──────────────────────────────────────────────────────────
     graph.add_node("scada_agent", scada_agent_node)
+    graph.add_node("energy_tariff_agent", energy_tariff_agent_node)
     graph.add_node("predictive_maintenance_agent", predictive_maintenance_agent_node)
 
     # ── Define edges ───────────────────────────────────────────────────────
     graph.add_edge(START, "scada_agent")
-    graph.add_edge("scada_agent", "predictive_maintenance_agent")
+    graph.add_edge("scada_agent", "energy_tariff_agent")
+    graph.add_edge("energy_tariff_agent", "predictive_maintenance_agent")
     graph.add_edge("predictive_maintenance_agent", END)
 
     logger.info("LangGraph pipeline compiled: START → SCADA → PM → END")

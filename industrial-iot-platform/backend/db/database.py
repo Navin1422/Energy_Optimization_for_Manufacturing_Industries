@@ -86,6 +86,32 @@ class MaintenanceEventRecord(Base):
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
 
+class EnergyTariffRecord(Base):
+    __tablename__ = "energy_tariff_records"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    timestamp = Column(DateTime, index=True, nullable=False)
+    plant_id = Column(String(100), index=True, nullable=False)
+    machine_id = Column(String(100), index=True, nullable=True)
+    current_bill = Column(Float, nullable=False, default=0.0)
+    energy_kwh = Column(Float, nullable=False, default=0.0)
+    power_kw = Column(Float, nullable=False, default=0.0)
+    demand_kw = Column(Float, nullable=False, default=0.0)
+    predicted_bill = Column(Float, nullable=False, default=0.0)
+    peak_events = Column(JSON, nullable=True)
+    risk_level = Column(String(20), nullable=False, default="LOW")
+    recommendations = Column(JSON, nullable=True)
+    full_data = Column(JSON, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class TariffConfigRecord(Base):
+    __tablename__ = "tariff_configs"
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    plant_id = Column(String(100), unique=True, index=True, nullable=False)
+    config = Column(JSON, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Engine & Session Management with Fallback
 # ─────────────────────────────────────────────────────────────────────────────
