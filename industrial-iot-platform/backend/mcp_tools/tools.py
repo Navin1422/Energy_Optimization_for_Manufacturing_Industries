@@ -22,6 +22,8 @@ from backend.db.neo4j_client import (
     upsert_machine,
 )
 from backend.db.redis_client import redis_get, redis_get_list, redis_set, long_term_key, short_term_key
+from backend.agents.energy_tariff_agent.analysis import calculate_current_bill, detect_peak_events, forecast_load
+from backend.agents.energy_tariff_agent.utils import merged_tariff_config
 from backend.memory.memory_manager import long_term_memory, short_term_memory, summary_memory
 from backend.core.logging_config import logger
 from sqlalchemy import select, desc
@@ -88,6 +90,31 @@ async def save_summary(plant_id: str, summary: str) -> bool:
     """
     await summary_memory.store_plant_daily_summary(plant_id, summary)
     return True
+
+
+async def retrieve_tariff_config(plant_id: str) -> dict[str, Any]:
+    """[MCP Tool] Retrieve editable tariff configuration cached for a plant."""
+    return merged_tariff_config(await redis_get(f"energy:tariff_config:{plant_id}"))
+
+
+async def calculate_tariff(energy_kwh: float, peak_kw: float, tariff_config: dict[str, Any]) -> dict[str, Any]:
+    """[MCP Tool] Deterministically calculate a tariff; no LLM is involved."""
+    return calculate_current_bill(energy_kwh, peak_kw, merged_tariff_config(tariff_config))
+
+
+async def predict_bill(plant_id: str) -> dict[str, Any]:
+    """[MCP Tool] Return the latest deterministic bill prediction."""
+    return await redis_get(f"energy:predictions:{plant_id}") or {}
+
+
+async def detect_peak(current: dict[str, float], baseline: dict[str, float]) -> list[dict[str, Any]]:
+    """[MCP Tool] Detect deterministic current and power peak events."""
+    return detect_peak_events(current, baseline, datetime.utcnow())
+
+
+async def forecast_load_tool(values: list[float]) -> float:
+    """[MCP Tool] Forecast near-term load with a deterministic rolling average."""
+    return forecast_load(values)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -253,6 +280,12 @@ MCP_TOOLS = {
     "get_tariff": get_tariff,
     "publish_processed_state": publish_processed_state,
     "save_summary": save_summary,
+    # Energy Tariff Intelligence
+    "calculate_tariff": calculate_tariff,
+    "predict_bill": predict_bill,
+    "detect_peak": detect_peak,
+    "forecast_load": forecast_load_tool,
+    "retrieve_tariff_config": retrieve_tariff_config,
     # Predictive Maintenance
     "read_machine_history": read_machine_history,
     "get_sensor_snapshot": get_sensor_snapshot,

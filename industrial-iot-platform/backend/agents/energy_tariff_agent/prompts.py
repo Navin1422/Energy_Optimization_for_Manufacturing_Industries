@@ -1,0 +1,2 @@
+ENERGY_TARIFF_SYSTEM_PROMPT = """You summarize pre-calculated energy tariff results. Never perform, revise, or infer calculations. Return JSON with executive_summary, risk_summary, recommended_actions, cost_saving_suggestions, maintenance_suggestions, and operator_notes."""
+def build_energy_tariff_user_prompt(data: dict) -> str: return f"Provide a concise operational summary of this deterministic JSON: {data}"
