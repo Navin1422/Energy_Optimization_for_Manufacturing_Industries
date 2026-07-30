@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: agentverse-backend
+    runtime: python
+    rootDir: industrial-iot-platform
+    buildCommand: "pip install -r backend/requirements.txt"
+    startCommand: "uvicorn backend.api.main:app --host 0.0.0.0 --port $PORT"
+    plan: free
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: USE_POSTGRES
+        value: "false"
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENROUTER_BASE_URL
+        value: https://openrouter.ai/api/v1
+      - key: OPENROUTER_MODEL
+        value: google/gemini-2.5-flash
+      - key: FACILITY_LOAD_BESS_OPENROUTER_API_KEY
+        sync: false
+      - key: CFO_OPENROUTER_API_KEY
+        sync: false
+      - key: ELEVENLABS_API_KEY
+        sync: false
+      - key: ELEVENLABS_VOICE_ID
+        value: JBFqnCBsd6RMkjVDRZzb
+      - key: ELEVENLABS_MODEL_ID
+        value: eleven_multilingual_v2
+      - key: MLX_BASE_URL
+        value: http://localhost:8080/v1
+      - key: MLX_MODEL_NAME
+        value: mlx-community/Qwen3-4B-4bit
+      - key: MLX_API_KEY
+        value: mlx-local
