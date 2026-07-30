@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import time
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from backend.agents.safety_guard_agent.prompts import (
     SAFETY_GUARD_SYSTEM_PROMPT,
@@ -56,17 +56,21 @@ def _build_plant_context(state: "AgentGraphState") -> str:
     if not state.plant_state:
         return "No plant state available."
     ps = state.plant_state
+    total_power = getattr(ps, "total_power_kw", 0.0)
+    machines_list = ps.machines if isinstance(ps.machines, list) else list(ps.machines.values())
     lines = [
         f"Plant ID: {ps.plant_id}",
-        f"Total Power Demand: {ps.total_power_demand_kw:.1f} kW",
-        f"Machines in operation: {len(ps.machines)}",
+        f"Total Power Demand: {total_power:.1f} kW",
+        f"Machines in operation: {len(machines_list)}",
     ]
-    for m in ps.machines.values():
+    for m in machines_list:
+        p_kw = getattr(m, "power_kw", getattr(m, "power_consumption_kw", 0.0))
         lines.append(
             f"  • {m.machine_id} ({m.machine_name}): status={m.status}, "
-            f"health={m.health_score:.1f}, power={m.power_consumption_kw:.1f} kW"
+            f"power={p_kw:.1f} kW"
         )
     return "\n".join(lines)
+
 
 
 def _build_recommendations_text(state: "AgentGraphState") -> str:
@@ -82,16 +86,36 @@ def _build_recommendations_text(state: "AgentGraphState") -> str:
     return "\n".join(items)
 
 
+def _get_score_val(score_obj: Any) -> float:
+    if isinstance(score_obj, (int, float)):
+        return float(score_obj)
+    if hasattr(score_obj, "overall"):
+        return float(score_obj.overall)
+    if hasattr(score_obj, "overall_score"):
+        return float(score_obj.overall_score)
+    return 80.0
+
+
 def _build_health_summaries(state: "AgentGraphState") -> str:
     lines: list[str] = []
     for machine_id, assessment in state.health_assessments.items():
+        hs = _get_score_val(assessment.health_score)
+        f_prob = 0.0
+        if assessment.failure_predictions and len(assessment.failure_predictions) > 0:
+            fp = assessment.failure_predictions[0]
+            f_prob = float(getattr(fp, "probability_pct", getattr(fp, "probability", 0.0)))
+        elif hasattr(assessment, "failure_probability"):
+            f_prob = float(getattr(assessment, "failure_probability", 0.0))
         lines.append(
-            f"  • {machine_id}: health_score={assessment.health_score:.1f}, "
-            f"failure_probability={assessment.failure_probability:.2f}, "
-            f"anomalies={len(assessment.anomalies)}, "
-            f"predicted_failure_hours={assessment.predicted_failure_hours}"
+            f"  • {machine_id}: health_score={hs:.1f}, "
+            f"failure_probability={f_prob:.2f}, "
+            f"recommendations_count={len(assessment.recommendations)}"
         )
     return "\n".join(lines) if lines else "No health assessments available."
+
+
+
+
 
 
 # ─────────────────────────────────────────────────────────────────────────────

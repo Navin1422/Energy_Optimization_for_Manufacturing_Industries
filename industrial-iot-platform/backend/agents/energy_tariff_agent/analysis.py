@@ -44,10 +44,14 @@ def predict_overload(predicted_demand_kw: float, contract_demand_kw: float) -> b
 
 def estimate_interval_energy(current_kw: float, previous_kw: float | None, previous_timestamp: datetime | None, timestamp: datetime) -> float:
     """Integrate kW over a validated telemetry interval; returns zero for stale data."""
-    if previous_timestamp is None or timestamp <= previous_timestamp: return 0.0
-    hours = (timestamp - previous_timestamp).total_seconds() / 3600
+    if previous_timestamp is None: return 0.0
+    ts_curr = timestamp.replace(tzinfo=None) if timestamp.tzinfo else timestamp
+    ts_prev = previous_timestamp.replace(tzinfo=None) if previous_timestamp.tzinfo else previous_timestamp
+    if ts_curr <= ts_prev: return 0.0
+    hours = (ts_curr - ts_prev).total_seconds() / 3600
     if hours > 1.0: return 0.0
     return round(max(0.0, (current_kw + (previous_kw if previous_kw is not None else current_kw)) / 2 * hours), 6)
+
 
 def detect_electrical_events(current: dict[str, float], baseline: dict[str, float], timestamp: datetime, nominal_voltage: float = 230.0, nominal_frequency: float = 50.0) -> list[dict[str, Any]]:
     """Detect power/current spikes, voltage excursions, PF degradation and frequency instability."""

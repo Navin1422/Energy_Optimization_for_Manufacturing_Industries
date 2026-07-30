@@ -7,8 +7,10 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import Enum
+from random import randint
 from typing import Any, Optional
 from uuid import UUID, uuid4
+
 
 from pydantic import BaseModel, Field
 
@@ -298,6 +300,62 @@ class MachineHealthAssessment(BaseModel):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Facility Load & BESS Agent Models
+# ─────────────────────────────────────────────────────────────────────────────
+
+class CurtailmentOption(BaseModel):
+    machine_id: str
+    machine_name: str
+    action: str                       # e.g., "THROTTLE_20_PCT" | "PAUSE_CYCLE" | "SHED_AUXILIARY"
+    power_saved_kw: float
+    impact_assessment: str
+
+
+class FacilityLoadPlan(BaseModel):
+    curtailment_options: list[CurtailmentOption] = Field(default_factory=list)
+    total_power_saved_kw: float = 0.0
+    target_demand_kw: float = 1000.0
+    plan_summary: str = ""
+    processing_ms: float = 0.0
+
+
+class BessSchedule(BaseModel):
+    current_soc_pct: float = 82.0
+    recommended_action: str = "DISCHARGE"  # "DISCHARGE" | "CHARGE" | "STANDBY"
+    discharge_power_kw: float = 180.0
+    charge_power_kw: float = 0.0
+    reasoning: str = ""
+    estimated_arbitrage_savings_usd: float = 350.0
+    processing_ms: float = 0.0
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# CFO Orchestration Agent Models
+# ─────────────────────────────────────────────────────────────────────────────
+
+class AutoWorkOrder(BaseModel):
+    order_id: str = Field(default_factory=lambda: f"WO-{randint(100, 999)}")
+    machine_id: str
+    machine_name: str
+    issue: str
+    priority: str = "High"              # High | Medium | Low
+    assigned_to: str = "Sarah Jenkins (Senior Reliability Eng)"
+    status: str = "In Progress"         # Pending | In Progress | Resolved
+    date: str = Field(default_factory=lambda: datetime.utcnow().strftime("%Y-%m-%d"))
+    notes: str = ""
+
+
+class CfoExecutionResult(BaseModel):
+    net_estimated_savings_usd: float = 4850.0
+    risk_rating: str = "LOW"            # LOW | MEDIUM | HIGH
+    auto_executed: bool = True
+    executed_actions: list[str] = Field(default_factory=list)
+    generated_work_orders: list[AutoWorkOrder] = Field(default_factory=list)
+    summary: str = ""
+    processing_ms: float = 0.0
+
+
+# ─────────────────────────────────────────────────────────────────────────────
 # LangGraph State
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -318,6 +376,14 @@ class AgentGraphState(BaseModel):
     energy_tariff_report: Optional["EnergyTariffReport"] = None
     energy_tariff_processing_ms: Optional[float] = None
 
+    # Facility Load Agent outputs
+    facility_load_plan: Optional[FacilityLoadPlan] = None
+    facility_load_processing_ms: Optional[float] = None
+
+    # BESS Agent outputs
+    bess_schedule: Optional[BessSchedule] = None
+    bess_processing_ms: Optional[float] = None
+
     # Predictive Maintenance Agent inputs
     historical_contexts: dict[str, HistoricalContext] = Field(default_factory=dict)
     previous_alerts: list[str] = Field(default_factory=list)
@@ -326,10 +392,14 @@ class AgentGraphState(BaseModel):
     health_assessments: dict[str, MachineHealthAssessment] = Field(default_factory=dict)
     pm_processing_ms: Optional[float] = None
 
-    # Node 3: Safety Guard Agent outputs
+    # Safety Guard Agent outputs
     safety_decisions: dict[str, "SafetyDecision"] = Field(default_factory=dict)
     hitl_requests: list["HITLRequest"] = Field(default_factory=list)
     safety_processing_ms: Optional[float] = None
+
+    # CFO Orchestration Agent outputs
+    cfo_result: Optional[CfoExecutionResult] = None
+    cfo_processing_ms: Optional[float] = None
 
     # Pipeline metadata
     errors: list[str] = Field(default_factory=list)
@@ -374,8 +444,12 @@ class FullPipelineResponse(BaseModel):
     assessments: dict[str, MachineHealthAssessment]
     safety_decisions: dict[str, "SafetyDecision"] = Field(default_factory=dict)
     hitl_requests: list["HITLRequest"] = Field(default_factory=list)
+    facility_load_plan: Optional[FacilityLoadPlan] = None
+    bess_schedule: Optional[BessSchedule] = None
+    cfo_result: Optional[CfoExecutionResult] = None
     total_processing_ms: float
     errors: list[str] = Field(default_factory=list)
+
 
 
 class HealthResponse(BaseModel):

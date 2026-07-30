@@ -10,7 +10,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from backend.api.routes import energy_tariff, maintenance, telemetry, safety
+from backend.api.routes import energy_tariff, maintenance, telemetry, safety, voice
+
 from backend.core.config import settings
 from backend.core.logging_config import logger
 from backend.db.database import create_tables
@@ -83,6 +84,8 @@ app.include_router(telemetry.router)
 app.include_router(maintenance.router)
 app.include_router(energy_tariff.router)
 app.include_router(safety.router)
+app.include_router(voice.router)
+
 
 
 # ─────────────────────────────────────────────────────────────────────────────

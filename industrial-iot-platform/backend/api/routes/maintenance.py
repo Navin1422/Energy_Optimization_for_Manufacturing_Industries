@@ -72,9 +72,13 @@ async def run_full_analysis(request: FullPipelineRequest):
         assessments=result.health_assessments,
         safety_decisions=result.safety_decisions,
         hitl_requests=result.hitl_requests,
+        facility_load_plan=result.facility_load_plan,
+        bess_schedule=result.bess_schedule,
+        cfo_result=result.cfo_result,
         total_processing_ms=elapsed,
         errors=result.errors,
     )
+
 
 
 @router.get("/history")

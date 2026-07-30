@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     llm_max_tokens: int = Field(default=2048, alias="LLM_MAX_TOKENS")
     llm_timeout: int = Field(default=120, alias="LLM_TIMEOUT")
 
-    # ── OpenRouter / Gemini 2.5 Flash (Safety Guard Agent) ───────────────
+    # ── OpenRouter / Gemini 2.5 Flash (Safety Guard & Voice Agent) ──────
     openrouter_api_key: str = Field(default="", alias="OPENROUTER_API_KEY")
     openrouter_base_url: str = Field(
         default="https://openrouter.ai/api/v1",
@@ -46,6 +46,25 @@ class Settings(BaseSettings):
         default="google/gemini-2.5-flash",
         alias="OPENROUTER_MODEL",
     )
+    facility_load_bess_openrouter_api_key: str = Field(
+        default="", alias="FACILITY_LOAD_BESS_OPENROUTER_API_KEY"
+    )
+    cfo_openrouter_api_key: str = Field(
+        default="", alias="CFO_OPENROUTER_API_KEY"
+    )
+
+
+    # ── ElevenLabs TTS ───────────────────────────────────────────────────
+    elevenlabs_api_key: str = Field(default="", alias="ELEVENLABS_API_KEY")
+    elevenlabs_voice_id: str = Field(
+        default="JBFqnCBsd6RMkjVDRZzb",
+        alias="ELEVENLABS_VOICE_ID",
+    )
+    elevenlabs_model_id: str = Field(
+        default="eleven_multilingual_v2",
+        alias="ELEVENLABS_MODEL_ID",
+    )
+
 
     # ── PostgreSQL ────────────────────────────────────────────────────────
     postgres_host: str = Field(default="localhost", alias="POSTGRES_HOST")

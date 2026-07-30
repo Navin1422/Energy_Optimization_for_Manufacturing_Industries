@@ -1,119 +1,176 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  :root {
-    --background: 222 47% 7%;
-    --foreground: 210 40% 96%;
-    --card: 222 47% 10%;
-    --card-foreground: 210 40% 96%;
-    --popover: 222 47% 10%;
-    --popover-foreground: 210 40% 96%;
-    --primary: 199 89% 48%;
-    --primary-foreground: 222 47% 7%;
-    --secondary: 217 33% 17%;
-    --secondary-foreground: 210 40% 96%;
-    --muted: 217 33% 17%;
-    --muted-foreground: 215 20% 55%;
-    --accent: 199 89% 48%;
-    --accent-foreground: 222 47% 7%;
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 210 40% 96%;
-    --border: 217 33% 17%;
-    --input: 217 33% 17%;
-    --ring: 199 89% 48%;
-    --radius: 0.75rem;
-  }
-}
-
-@layer base {
-  * {
-    @apply border-border;
-  }
   body {
-    @apply bg-background text-foreground;
-    font-family: 'Inter', system-ui, sans-serif;
+    margin: 0;
+    font-family:
+      "Inter",
+      system-ui,
+      -apple-system,
+      sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    background-color: #f8fafc;
+    color: #1e293b;
   }
-  code, pre, .mono {
-    font-family: 'JetBrains Mono', 'Fira Code', monospace;
+
+  .dark body {
+    background-color: #020617;
+    color: #e2e8f0;
   }
 }
 
-/* ── Custom Scrollbar ──────────────────────────────────────────────────── */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: hsl(222 47% 7%); }
-::-webkit-scrollbar-thumb { background: hsl(217 33% 25%); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: hsl(199 89% 48%); }
-
-/* ── Glass Card ─────────────────────────────────────────────────────────── */
-.glass-card {
-  @apply bg-card/80 backdrop-blur-sm border border-border/50 rounded-xl;
-  background: linear-gradient(135deg, hsl(222 47% 12% / 0.9), hsl(222 47% 8% / 0.95));
+/* ─── Keyframes ─── */
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes pulse-warning {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(245, 158, 11, 0);
+  }
+}
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+@keyframes scan-line {
+  0% {
+    top: 0%;
+  }
+  100% {
+    top: 100%;
+  }
+}
+@keyframes count-up {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes glow-pulse {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes border-draw {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
 }
 
-/* ── Metric Card ────────────────────────────────────────────────────────── */
-.metric-card {
-  @apply glass-card p-5 transition-all duration-300;
+/* ─── Utility Classes ─── */
+.animate-fade-in-up {
+  animation: fade-in-up 0.6s ease-out both;
 }
-.metric-card:hover {
-  @apply border-primary/30;
-  box-shadow: 0 0 20px hsl(199 89% 48% / 0.1);
-  transform: translateY(-1px);
+.animate-slide-in-left {
+  animation: slide-in-left 0.5s ease-out both;
 }
-
-/* ── Risk Badge ──────────────────────────────────────────────────────────── */
-.risk-low    { @apply bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 rounded-full px-2 py-0.5 text-xs font-semibold; }
-.risk-medium { @apply bg-amber-500/15   text-amber-400   border border-amber-500/30   rounded-full px-2 py-0.5 text-xs font-semibold; }
-.risk-high   { @apply bg-orange-500/15  text-orange-400  border border-orange-500/30  rounded-full px-2 py-0.5 text-xs font-semibold; }
-.risk-critical { @apply bg-red-500/15   text-red-400     border border-red-500/30     rounded-full px-2 py-0.5 text-xs font-semibold animate-pulse; }
-
-/* ── Status Dot ──────────────────────────────────────────────────────────── */
-.status-dot {
-  @apply w-2 h-2 rounded-full inline-block;
+.animate-pulse-warning {
+  animation: pulse-warning 2s ease-in-out infinite;
 }
-.status-running  { @apply bg-emerald-400 animate-pulse; }
-.status-idle     { @apply bg-slate-400; }
-.status-fault    { @apply bg-red-500 animate-pulse; }
-.status-maintenance { @apply bg-amber-400; }
-.status-offline  { @apply bg-slate-600; }
-
-/* ── Health Bar ──────────────────────────────────────────────────────────── */
-.health-bar-bg {
-  @apply h-2 rounded-full bg-secondary/50;
+.animate-shimmer {
+  background-size: 200% 100%;
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(148, 163, 184, 0.08) 50%,
+    transparent 100%
+  );
+  animation: shimmer 2s ease-in-out infinite;
 }
-.health-bar-fill {
-  @apply h-2 rounded-full transition-all duration-700;
+.animate-scan-line {
+  animation: scan-line 3s linear infinite;
+}
+.animate-count-up {
+  animation: count-up 0.4s ease-out both;
+}
+.animate-glow-pulse {
+  animation: glow-pulse 1.5s ease-in-out infinite;
 }
 
-/* ── Grid Pattern Background ─────────────────────────────────────────────── */
-.grid-pattern {
-  background-image: 
-    linear-gradient(hsl(199 89% 48% / 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, hsl(199 89% 48% / 0.03) 1px, transparent 1px);
-  background-size: 40px 40px;
+.delay-100 {
+  animation-delay: 100ms;
+}
+.delay-200 {
+  animation-delay: 200ms;
+}
+.delay-300 {
+  animation-delay: 300ms;
+}
+.delay-400 {
+  animation-delay: 400ms;
+}
+.delay-500 {
+  animation-delay: 500ms;
+}
+.delay-700 {
+  animation-delay: 700ms;
 }
 
-/* ── Sidebar ──────────────────────────────────────────────────────────────── */
-.sidebar-link {
-  @apply flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted-foreground transition-all duration-200 hover:text-foreground hover:bg-secondary/50;
-}
-.sidebar-link.active {
-  @apply bg-primary/10 text-primary border border-primary/20;
+/* ─── Monospace values ─── */
+.mono-value {
+  font-family: "JetBrains Mono", "Fira Code", "Consolas", monospace;
+  font-variant-numeric: tabular-nums;
 }
 
-/* ── Alert Pulse ──────────────────────────────────────────────────────────── */
-@keyframes alert-glow {
-  0%, 100% { box-shadow: 0 0 0 0 hsl(0 72% 51% / 0.4); }
-  50% { box-shadow: 0 0 0 8px hsl(0 72% 51% / 0); }
+/* ─── SCADA Background Pattern ─── */
+.scada-bg {
+  background-image:
+    linear-gradient(90deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px),
+    linear-gradient(0deg, rgba(148, 163, 184, 0.03) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
-.alert-glow { animation: alert-glow 2s ease-in-out infinite; }
 
-/* ── Score Ring ──────────────────────────────────────────────────────────── */
-.score-ring-svg { transform: rotate(-90deg); }
-.score-ring-track { fill: none; stroke: hsl(217 33% 17%); }
-.score-ring-fill { fill: none; stroke-linecap: round; transition: stroke-dashoffset 1s ease-in-out; }
+/* ─── Progress glow ─── */
+.progress-glow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.15) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 2s ease-in-out infinite;
+  pointer-events: none;
+}
