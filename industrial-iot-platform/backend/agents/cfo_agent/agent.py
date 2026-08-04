@@ -131,6 +131,7 @@ async def cfo_agent_node(state: AgentGraphState) -> dict[str, float | CfoExecuti
                             {"role": "user", "content": f"Net Savings: ${net_savings}, Risk Rating: {risk_rating}, Auto-Executed: {auto_executed}, Work Orders: {len(generated_work_orders)}"},
                         ],
                         "temperature": 0.1,
+                        "max_tokens": 250,
                     },
                 )
                 if res.status_code == 200:

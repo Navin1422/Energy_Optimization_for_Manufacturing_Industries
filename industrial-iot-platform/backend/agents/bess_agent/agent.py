@@ -63,6 +63,7 @@ async def bess_agent_node(state: AgentGraphState) -> dict[str, float | BessSched
                             {"role": "user", "content": f"BESS SoC: {soc}%, Action: {recommended_action}, Discharge: {discharge_kw} kW. Arbitrage Savings: ${arbitrage_savings}"},
                         ],
                         "temperature": 0.1,
+                        "max_tokens": 250,
                     },
                 )
                 if res.status_code == 200:

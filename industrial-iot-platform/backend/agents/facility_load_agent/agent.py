@@ -115,6 +115,7 @@ async def facility_load_agent_node(state: AgentGraphState) -> dict[str, float | 
                             {"role": "user", "content": f"Plant ID: {state.plant_id}, Total Power Saved: {total_saved_kw} kW. Options count: {len(options)}"},
                         ],
                         "temperature": 0.1,
+                        "max_tokens": 250,
                     },
                 )
                 if res.status_code == 200:
