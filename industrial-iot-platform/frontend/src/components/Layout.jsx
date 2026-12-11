@@ -52,7 +52,7 @@ export default function Layout() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
+    <div className="min-h-screen bg-white dark:bg-slate-950 transition-colors duration-300">
       {/* Navbar */}
       <header className="sticky top-0 z-50 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -65,7 +65,7 @@ export default function Layout() {
                 </div>
                 <div className="flex flex-col">
                   <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                    VOLTGUARD <span className="text-brand-500 font-extrabold">AI</span>
+                    ECOPULSE <span className="text-brand-500 font-extrabold">AI</span>
                   </span>
                   <span className="text-[10px] uppercase font-mono tracking-widest text-slate-400 -mt-1">
                     Industrial Swarm Grid
